@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Disaster Relief — DBMS Edition</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<header class="topbar">
+  <div class="topbar-logo">
+    <div class="logo-icon"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <span>Relief<span>OPS</span> <span style="color:var(--muted);font-weight:400;font-size:12px;margin-left:4px">· DBMS Edition</span></span>
+  </div>
+  <div class="topbar-right">
+    <span class="live-badge"><span class="live-dot"></span>LIVE</span>
+    <span class="topbar-time" id="clock">--:--:--</span>
+    <span style="font-size:11px;color:var(--teal);font-family:var(--font-mono);">sql.js v1.10</span>
+    <div class="avatar">IC</div>
+  </div>
+</header>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <span class="sidebar-label">Operations</span>
+      <div class="nav-item active" onclick="showTab('dashboard')"><i class="fa-solid fa-gauge-high"></i> Dashboard</div>
+      <div class="nav-item" onclick="showTab('volunteers')"><i class="fa-solid fa-users"></i> Volunteers <span class="nav-badge ok" id="sb-vol-count">5</span></div>
+      <div class="nav-item" onclick="showTab('distribution')"><i class="fa-solid fa-truck-fast"></i> Distribution <span class="nav-badge warn">3</span></div>
+      <div class="nav-item" onclick="showTab('inventory')"><i class="fa-solid fa-boxes-stacked"></i> Inventory <span class="nav-badge" id="sb-crit">2</span></div>
+    </div>
+    <hr class="sidebar-divider"/>
+    <div class="sidebar-section">
+      <span class="sidebar-label">Database</span>
+      <div class="nav-item" onclick="showTab('sql')"><i class="fa-solid fa-terminal"></i> SQL Console</div>
+      <div class="nav-item" onclick="showTab('schema')"><i class="fa-solid fa-diagram-project"></i> Schema / ERD</div>
+      <div class="nav-item" onclick="showTab('objects')"><i class="fa-solid fa-database"></i> DB Objects</div>
+    </div>
+    <hr class="sidebar-divider"/>
+    <div class="sidebar-section">
+      <span class="sidebar-label">Database Info</span>
+      <div class="db-info-box">
+        <div class="db-info-title"><i class="fa-solid fa-circle-dot"></i> relief_ops_db</div>
+        <div class="db-tags">
+          <span class="db-tag">SQLite</span>
+          <span class="db-tag">sql.js</span>
+          <span class="db-tag">In-Browser</span>
+          <span class="db-tag">ACID</span>
+        </div>
+      </div>
+    </div>
+    <div class="sidebar-section" style="margin-top:auto;">
+      <div class="nav-item" onclick="openModal('distribution')"><i class="fa-solid fa-plus"></i> Log Distribution</div>
+      <div class="nav-item" onclick="openModal('volunteer')"><i class="fa-solid fa-user-plus"></i> Add Volunteer</div>
+      <div class="nav-item" onclick="openModal('restock')"><i class="fa-solid fa-arrow-up-from-bracket"></i> Restock Request</div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="main-content">
+
+    <!-- ═══ DASHBOARD TAB ═══ -->
+    <div class="tab-pane active" id="tab-dashboard">
+      <div class="kpi-grid" style="margin-bottom:.25rem;">
+        <div class="kpi-card">
+          <div class="kpi-label"><i class="fa-solid fa-truck-fast"></i> Active Deliveries</div>
+          <div class="kpi-value kpi-up" id="kpi-deliveries">12</div>
+          <div class="kpi-sub">↑ 3 since last hour</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><i class="fa-solid fa-users"></i> Volunteers</div>
+          <div class="kpi-value" id="kpi-volunteers">5</div>
+          <div class="kpi-sub" id="kpi-vol-sub">4 active · 1 offline</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><i class="fa-solid fa-triangle-exclamation"></i> Critical Stock</div>
+          <div class="kpi-value kpi-down" id="kpi-critical">2</div>
+          <div class="kpi-sub">Items below threshold</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label"><i class="fa-solid fa-database"></i> DB Queries</div>
+          <div class="kpi-value" id="kpi-queries">0</div>
+          <div class="kpi-sub" id="kpi-query-sub">Executed this session</div>
+        </div>
+      </div>
+
+      <div class="panels-grid">
+        <div style="display:flex;flex-direction:column;gap:1.25rem;">
+          <!-- Distribution Log -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title"><i class="fa-solid fa-list-check"></i> Distribution Log <span style="font-size:10px;font-family:var(--font-mono);color:var(--teal);margin-left:4px">SELECT * FROM distribution_log</span></div>
+              <div class="panel-actions">
+                <button class="btn-sm" onclick="exportCSV()"><i class="fa-solid fa-file-csv"></i> Export</button>
+                <button class="btn-sm" onclick="openModal('distribution')"><i class="fa-solid fa-plus"></i> Log</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Log ID</th><th>Time</th><th>Item</th><th>Qty</th><th>Zone</th><th>Volunteer</th><th>Vehicle</th><th>Status</th><th>Coords</th></tr></thead>
+                <tbody id="logs-tbody"></tbody>
+              </table>
+            </div>
+            <div class="tbl-footer" id="logs-footer"></div>
+          </div>
+
+          <!-- Volunteers -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title"><i class="fa-solid fa-users"></i> Volunteers <span style="font-size:10px;font-family:var(--font-mono);color:var(--teal);margin-left:4px">SELECT * FROM volunteers</span></div>
+              <button class="btn-sm" onclick="openModal('volunteer')"><i class="fa-solid fa-user-plus"></i> Add</button>
+            </div>
+            <div class="filters">
+              <input class="filter-input" id="vol-search" placeholder="Search name / zone…" oninput="filterVolunteers()"/>
+              <select class="filter-input" id="vol-skill-filter" onchange="filterVolunteers()">
+                <option value="">All Skills</option>
+                <option>Medical</option><option>Logistics</option><option>S&amp;R</option><option>Comms</option>
+              </select>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>Name</th><th>Skill</th><th>Zone</th><th>Status</th><th>Last Seen</th></tr></thead>
+                <tbody id="volunteer-tbody"></tbody>
+              </table>
+            </div>
+            <div class="tbl-footer" id="vol-footer"></div>
+          </div>
+        </div>
+
+        <!-- Right panels -->
+        <div style="display:flex;flex-direction:column;gap:1.25rem;">
+          <!-- Alert Feed -->
+          <div class="panel">
+            <div class="panel-header">
+              <div class="panel-title"><i class="fa-solid fa-bell"></i> Alert Feed <span style="font-size:10px;font-family:var(--font-mono);color:var(--teal);margin-left:4px">trg_low_stock</span></div>
+              <button class="btn-sm" onclick="markAlertsRead()">Mark read</button>
+            </div>
+            <div class="alert-feed" id="alert-feed">
+              <div class="alert-item alert-critical">
+                <div class="alert-icon"><i class="fa-solid fa-droplet-slash"></i></div>
+                <div class="alert-body"><strong>Water Stock Critical — Zone C</strong><p>Only 12% remaining. Trigger: trg_low_stock_alert fired.</p><span class="alert-time">14:31:02</span></div>
+              </div>
+              <div class="alert-item alert-warn">
+                <div class="alert-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+                <div class="alert-body"><strong>Delivery Delayed — #DL-4419</strong><p>First Aid Kits, Zone C. SP: sp_flag_late_delivery()</p><span class="alert-time">14:28:11</span></div>
+              </div>
+              <div class="alert-item alert-info">
+                <div class="alert-icon"><i class="fa-solid fa-user-check"></i></div>
+                <div class="alert-body"><strong>Volunteer Dev V. Offline</strong><p>No heartbeat for 64 min. View: v_offline_volunteers</p><span class="alert-time">14:05:30</span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Actions -->
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-bolt"></i> Quick Actions</div></div>
+            <div class="quick-actions">
+              <div class="action-card" onclick="openModal('distribution')"><i class="fa-solid fa-truck-fast"></i>Log Distribution</div>
+              <div class="action-card" onclick="openModal('volunteer')"><i class="fa-solid fa-user-plus"></i>Add Volunteer</div>
+              <div class="action-card" onclick="openModal('restock')"><i class="fa-solid fa-boxes-packing"></i>Restock Request</div>
+              <div class="action-card" onclick="showTab('sql');setTimeout(()=>runPreset('SELECT * FROM inventory ORDER BY stock_level ASC'),200)"><i class="fa-solid fa-magnifying-glass-chart"></i>Low Stock Query</div>
+              <div class="action-card" onclick="exportCSV()"><i class="fa-solid fa-file-csv"></i>Export CSV</div>
+              <div class="action-card" onclick="showTab('schema')"><i class="fa-solid fa-diagram-project"></i>View ERD</div>
+            </div>
+          </div>
+
+          <!-- DB Status -->
+          <div class="panel">
+            <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-database"></i> DB Status</div></div>
+            <div style="padding:.75rem 1.1rem;display:flex;flex-direction:column;gap:.5rem;font-size:12px;">
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Engine</span><span style="font-family:var(--font-mono);color:var(--teal)">SQLite 3 (sql.js)</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Tables</span><span style="font-family:var(--font-mono)">5</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Stored Procs</span><span style="font-family:var(--font-mono)">4</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Triggers</span><span style="font-family:var(--font-mono)">3</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Views</span><span style="font-family:var(--font-mono)">4</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Indexes</span><span style="font-family:var(--font-mono)">6</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Queries Run</span><span style="font-family:var(--font-mono);color:var(--amber)" id="db-q-count">0</span></div>
+              <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Last Sync</span><span style="font-family:var(--font-mono);color:var(--green)" id="last-sync">just now</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ VOLUNTEERS TAB ═══ -->
+    <div class="tab-pane" id="tab-volunteers">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><i class="fa-solid fa-users"></i> Volunteers Table</div>
+          <button class="btn btn-primary" onclick="openModal('volunteer')"><i class="fa-solid fa-user-plus"></i> Add Volunteer</button>
+        </div>
+        <div style="padding:.75rem 1rem;background:var(--bg3);border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:11px;color:var(--teal)">
+          SELECT v.*, z.zone_name FROM volunteers v JOIN zones z ON v.zone_id = z.zone_id ORDER BY v.status;
+        </div>
+        <div class="filters">
+          <input class="filter-input" id="vol-search2" placeholder="Search name / zone…" oninput="filterVolunteers2()"/>
+          <select class="filter-input" id="vol-skill-filter2" onchange="filterVolunteers2()">
+            <option value="">All Skills</option>
+            <option>Medical</option><option>Logistics</option><option>S&amp;R</option><option>Comms</option>
+          </select>
+          <select class="filter-input" id="vol-status-filter" onchange="filterVolunteers2()">
+            <option value="">All Status</option>
+            <option value="green">Active</option><option value="amber">En Route</option><option value="red">Offline</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>ID</th><th>Name</th><th>Skill</th><th>Zone</th><th>Phone</th><th>Status</th><th>Last Seen</th></tr></thead>
+            <tbody id="vol-full-tbody"></tbody>
+          </table>
+        </div>
+        <div class="tbl-footer" id="vol-full-footer"></div>
+      </div>
+    </div>
+
+    <!-- ═══ DISTRIBUTION TAB ═══ -->
+    <div class="tab-pane" id="tab-distribution">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><i class="fa-solid fa-truck-fast"></i> Distribution Log</div>
+          <div class="panel-actions">
+            <button class="btn" onclick="exportCSV()"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+            <button class="btn btn-primary" onclick="openModal('distribution')"><i class="fa-solid fa-plus"></i> New Log</button>
+          </div>
+        </div>
+        <div style="padding:.75rem 1rem;background:var(--bg3);border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:11px;color:var(--teal)">
+          EXEC sp_log_distribution @zone, @item, @qty, @vol_id, @vehicle; -- triggers trg_update_inventory
+        </div>
+        <div class="filters">
+          <select class="filter-input" id="dist-zone-filter" onchange="filterLogs()">
+            <option value="">All Zones</option>
+            <option>Zone A</option><option>Zone B</option><option>Zone C</option><option>Zone D</option>
+          </select>
+          <select class="filter-input" id="dist-status-filter" onchange="filterLogs()">
+            <option value="">All Status</option>
+            <option value="stable">Delivered</option><option value="warning">In Transit</option><option value="critical">Delayed</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Log ID</th><th>Time</th><th>Item</th><th>Qty</th><th>Zone</th><th>Volunteer</th><th>Vehicle</th><th>Status</th><th>Coords</th></tr></thead>
+            <tbody id="dist-full-tbody"></tbody>
+          </table>
+        </div>
+        <div class="tbl-footer" id="dist-full-footer"></div>
+      </div>
+    </div>
+
+    <!-- ═══ INVENTORY TAB ═══ -->
+    <div class="tab-pane" id="tab-inventory">
+      <div class="panel">
+        <div class="panel-header">
+          <div class="panel-title"><i class="fa-solid fa-boxes-stacked"></i> Inventory</div>
+          <button class="btn btn-primary" onclick="openModal('restock')"><i class="fa-solid fa-plus"></i> Restock Request</button>
+        </div>
+        <div style="padding:.75rem 1rem;background:var(--bg3);border-bottom:1px solid var(--border);font-family:var(--font-mono);font-size:11px;color:var(--teal)">
+          SELECT * FROM inventory ORDER BY (stock_level * 1.0 / capacity) ASC; -- trg_low_stock_alert fires when &lt; 20%
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Item ID</th><th>Item Name</th><th>Category</th><th>Stock</th><th>Capacity</th><th>Level</th><th>Depot</th><th>Status</th></tr></thead>
+            <tbody id="inv-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ SQL CONSOLE TAB ═══ -->
+    <div class="tab-pane" id="tab-sql">
+      <div class="sql-console">
+        <div class="sql-console-header">
+          <div class="sql-console-title"><i class="fa-solid fa-terminal"></i> SQL Query Console — relief_ops_db</div>
+          <div style="display:flex;gap:.5rem;">
+            <button class="btn btn-teal" onclick="runQuery()"><i class="fa-solid fa-play"></i> Run (Ctrl+Enter)</button>
+            <button class="btn" onclick="clearConsole()"><i class="fa-solid fa-trash"></i> Clear</button>
+          </div>
+        </div>
+        <div class="sql-toolbar" id="sql-presets">
+          <!-- filled by JS -->
+        </div>
+        <div class="sql-editor-wrap">
+          <textarea class="sql-editor" id="sql-input" placeholder="-- Write your SQL query here&#10;-- Example: SELECT * FROM volunteers WHERE status = 'Active'&#10;-- All tables: volunteers, distribution_log, inventory, zones, restock_requests"></textarea>
+        </div>
+        <div id="sql-result-area">
+          <div class="sql-empty" style="padding:2rem;"><i class="fa-solid fa-terminal" style="font-size:24px;color:var(--muted);display:block;margin-bottom:.5rem;"></i>Run a query to see results</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ SCHEMA TAB ═══ -->
+    <div class="tab-pane" id="tab-schema">
+      <div class="panels-grid">
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-table-cells"></i> Table Schema</div></div>
+          <div style="padding:1rem;overflow-y:auto;max-height:calc(100vh - 200px);" id="schema-detail"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-diagram-project"></i> Entity Relationship Diagram</div></div>
+          <div class="erd-wrap"><div id="erd-container"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ═══ OBJECTS TAB ═══ -->
+    <div class="tab-pane" id="tab-objects">
+      <div class="panels-grid">
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-code"></i> Stored Procedures &amp; Triggers</div></div>
+          <div style="padding:.75rem;display:flex;flex-direction:column;gap:.25rem;" id="objects-list"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-eye"></i> Views &amp; Indexes</div></div>
+          <div style="padding:.75rem;display:flex;flex-direction:column;gap:.25rem;" id="views-list"></div>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:1.25rem;">
+        <div class="panel-header"><div class="panel-title"><i class="fa-solid fa-file-code"></i> SQL DDL — Full Schema</div></div>
+        <pre style="padding:1rem;font-family:var(--font-mono);font-size:11.5px;color:#e8eaf0;background:var(--bg);overflow-x:auto;line-height:1.7;" id="ddl-display"></pre>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODALS -->
+<!-- Distribution Modal -->
+<div class="modal-overlay" id="modal-distribution">
+  <div class="modal">
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-truck-fast" style="color:var(--teal);margin-right:6px"></i>Log Distribution</h2>
+      <button class="modal-close" onclick="closeModal('distribution')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-sql-hint">EXEC sp_log_distribution(@zone, @item, @qty, @vol, @vehicle, @gps)</div>
+    <div class="modal-body">
+      <div class="form-row"><label>Zone</label>
+        <select id="dist-zone"><option>Zone A — Tambaram</option><option>Zone B — Guindy</option><option>Zone C — Velachery</option><option>Zone D — Sholinganallur</option></select></div>
+      <div class="form-row"><label>Item / Resource</label>
+        <select id="dist-item"><option>Water Packets</option><option>Food Rations</option><option>First Aid Kits</option><option>Tarpaulins</option><option>Clothing Bundles</option><option>Medicines</option></select></div>
+      <div class="form-row"><label>Quantity</label><input id="dist-qty" placeholder="e.g. 200 L"/></div>
+      <div class="form-row"><label>Volunteer</label>
+        <select id="dist-vol"><option>Ananya Kumar</option><option>Rajiv Sharma</option><option>Priya Menon</option><option>Lata Tripathi</option></select></div>
+      <div class="form-row"><label>Vehicle</label>
+        <select id="dist-veh"><option>TRK-07</option><option>TRK-03</option><option>TRK-11</option><option>TRK-02</option><option>TRK-09</option></select></div>
+      <div class="form-row"><label>GPS Coords (optional)</label><input id="dist-gps" placeholder="13.090°N 80.270°E"/></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('distribution')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitDistribution()"><i class="fa-solid fa-database"></i> INSERT &amp; Log</button>
+    </div>
+  </div>
+</div>
+
+<!-- Volunteer Modal -->
+<div class="modal-overlay" id="modal-volunteer">
+  <div class="modal">
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-user-plus" style="color:var(--teal);margin-right:6px"></i>Register Volunteer</h2>
+      <button class="modal-close" onclick="closeModal('volunteer')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-sql-hint">INSERT INTO volunteers (name, skill, zone_id, phone, status) VALUES (…)</div>
+    <div class="modal-body">
+      <div class="form-row"><label>Full Name</label><input id="vol-name" placeholder="e.g. Meera Nair"/></div>
+      <div class="form-row"><label>Skill</label>
+        <select id="vol-skill-sel"><option>Medical</option><option>Logistics</option><option>S&amp;R</option><option>Comms</option></select></div>
+      <div class="form-row"><label>Zone</label>
+        <select id="vol-zone"><option>Zone A — Tambaram</option><option>Zone B — Guindy</option><option>Zone C — Velachery</option><option>Zone D — Sholinganallur</option></select></div>
+      <div class="form-row"><label>Phone</label><input id="vol-phone" placeholder="+91 9XXXXXXXXX"/></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('volunteer')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitVolunteer()"><i class="fa-solid fa-database"></i> INSERT Volunteer</button>
+    </div>
+  </div>
+</div>
+
+<!-- Restock Modal -->
+<div class="modal-overlay" id="modal-restock">
+  <div class="modal">
+    <div class="modal-header">
+      <h2><i class="fa-solid fa-boxes-packing" style="color:var(--teal);margin-right:6px"></i>Restock Request</h2>
+      <button class="modal-close" onclick="closeModal('restock')"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="modal-sql-hint">INSERT INTO restock_requests (item_id, qty_requested, depot, priority, requested_at) VALUES (…)</div>
+    <div class="modal-body">
+      <div class="form-row"><label>Item</label>
+        <select id="rst-item"><option>Water Packets</option><option>Food Rations</option><option>First Aid Kits</option><option>Tarpaulins</option><option>Medicines</option></select></div>
+      <div class="form-row"><label>Quantity Needed</label><input id="rst-qty" placeholder="e.g. 500"/></div>
+      <div class="form-row"><label>Depot</label>
+        <select id="rst-depot"><option>Central Depot</option><option>North Hub</option><option>South Hub</option></select></div>
+      <div class="form-row"><label>Priority</label>
+        <select id="rst-priority"><option>CRITICAL</option><option>HIGH</option><option>NORMAL</option></select></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('restock')">Cancel</button>
+      <button class="btn btn-primary" onclick="submitRestock()"><i class="fa-solid fa-database"></i> Submit Request</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container" id="toast-container"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
